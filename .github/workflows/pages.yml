@@ -26,8 +26,8 @@ jobs:
         run: |
           pip install "git+https://github.com/cognizant-ai-lab/nsdeploy"
           python -m nsdeploy mailgate.hocon --site-dir ./site \
-            --action-module /js/site-actions.js --static-bundle --out ./out \
-            --no-serve --use-ts-package false
+            --action-module /mailgate/js/site-actions.js --static-bundle --out ./out \
+            --no-serve --use-ts-package false --site-url /mailgate
           mkdir -p out/js && cp site/js/site-actions.js out/js/site-actions.js
           cp README.md LICENSE out/
       - uses: actions/upload-pages-artifact@v3
