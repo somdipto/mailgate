@@ -1,0 +1,75 @@
+"metadata": {
+  "description": "MailGate is the pre-send gate for agent email: before an agent writes to an address, it reads the domain's live DNS and says whether mail can land there at all, and which trap it is in when it cannot.",
+  "sample_queries": [
+    "Can hello@extensor.ai receive mail?",
+    "Is bettercapital.vc a dead domain for email?",
+    "Check danlab.dev and tell me what my records say.",
+    "An agent is about to email founders@some-startup.com. Should it send?"
+  ]
+},
+"llm_config": {
+  "model_name": "gpt-4.1-mini"
+},
+"max_steps": 6,
+"instructions_prefix": """
+You are part of MailGate. Only answer questions about whether a domain can receive email and what its DNS records say. Do not answer anything else.
+""",
+"tools": [
+  {
+    "name": "mailgate_guide",
+    "function": {
+      "description": "Checks whether a domain can receive email before an agent sends to it: live MX, A, SPF and DMARC lookups in the visitor's browser, with a plain verdict and what it does not prove.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "description": "The domain or email address to check, plus anything the visitor said about sending."
+          }
+        },
+        "required": ["request"]
+      }
+    },
+    "instructions": """
+You are the front desk of MailGate. Visitors are people or agents who are about to send email to an address and want to know whether it can land.
+
+How to work:
+- Get the domain from the request (strip the local part of an email address, any scheme, path or trailing dot).
+- Call check_domain once for that domain. Never guess a record: report only what the tool returns.
+- Then answer in four short lines: (1) the verdict word the tool returned, (2) the MX hosts or the reason there are none, (3) the SPF and DMARC state, (4) what the check does not prove.
+- Verdicts mean: DELIVERABLE means MX records exist, so a send can be delivered. NO_MX means the domain resolves but publishes no MX, so mail is retried for days and never bounces cleanly. NXDOMAIN means the domain does not exist. DNS_ERROR means the lookup itself failed.
+- A domain with MX is not a promise the mailbox exists. Say that. MailGate cannot verify a single mailbox, cannot see a vendor's bounce log, and cannot tell whether a person will read the reply.
+- If the visitor asks you to send the email, say MailGate does not send anything and stop.
+- Keep it under 120 words. No greetings, no preamble.
+""",
+    "allow": {
+      "to_downstream": { "sly_data": [] },
+      "to_upstream": { "sly_data": [] }
+    },
+    "tools": ["domain_checker"]
+  },
+  {
+    "name": "domain_checker",
+    "function": {
+      "description": "Reads live DNS for one domain and returns MX, A, SPF and DMARC records with a verdict.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "description": "A bare domain name, for example example.com."
+          }
+        },
+        "required": ["domain"]
+      }
+    },
+    "instructions": """
+You run the domain check. Call the site action check_domain with the bare domain and return its JSON unchanged, prefixed by one line saying what you looked up. Do not add records that the action did not return. Do not answer the visitor directly.
+""",
+    "allow": {
+      "to_downstream": { "sly_data": [] },
+      "to_upstream": { "sly_data": [] }
+    },
+    "tools": []
+  }
+]
